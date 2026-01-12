@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>كوبي فيست - تسجيل الشاشة والكاميرا</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background-color: #1e1e1e;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      width: 100%;
+      padding: 20px;
+      background-color: #ff4c4c;
+      text-align: center;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    .buttons {
+      margin: 20px;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      background-color: #ff4c4c;
+      border: none;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    video {
+      margin-top: 20px;
+      width: 80%;
+      max-width: 900px;
+      border-radius: 10px;
+      border: 2px solid #ff4c4c;
+    }
+  </style>
+</head>
+<body>
+  <header>كوبي فيست</header>
+
+  <div class="buttons">
+    <button onclick="startCapture()">ابدأ التسجيل (شاشة + كاميرا + صوت)</button>
+    <button onclick="stopRecording()">إيقاف التسجيل</button>
+  </div>
+
+  <video id="preview" autoplay muted></video>
+  <video id="playback" controls></video>
+
+  <script>
+    let mediaRecorder;
+    let recordedChunks = [];
+    let mixedStream;
+
+    async function startCapture() {
+      try {
+        // تسجيل الشاشة
+        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        // تسجيل الكاميرا
+        const cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+
+        // دمج الفيديوهات والصوت
+        const combinedStream = new MediaStream([
+          ...screenStream.getVideoTracks(),
+          ...cameraStream.getVideoTracks(),
+          ...screenStream.getAudioTracks(),
+          ...cameraStream.getAudioTracks()
+        ]);
+
+        mixedStream = combinedStream;
+
+        // عرض الفيديو المباشر
+        const preview = document.getElementById('preview');
+        preview.srcObject = mixedStream;
+
+        // إعداد MediaRecorder للتسجيل
+        mediaRecorder = new MediaRecorder(mixedStream);
+        recordedChunks = [];
+
+        mediaRecorder.ondataavailable = function(e) {
+          if (e.data.size > 0) recordedChunks.push(e.data);
+        }
+
+        mediaRecorder.onstop = function() {
+          const blob = new Blob(recordedChunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const playback = document.getElementById('playback');
+          playback.src = url;
+        }
+
+        mediaRecorder.start();
+        alert('تم بدء التسجيل! 🎬');
+
+      } catch (err) {
+        console.error("حدث خطأ: ", err);
+        alert('تعذر الوصول إلى الشاشة أو الكاميرا أو الصوت.');
+      }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+        alert('تم إيقاف التسجيل ✅');
+      }
+      if (mixedStream) {
+        mixedStream.getTracks().forEach(track => track.stop());
+      }
+    }
+  </script>
+</body>
+</html>
